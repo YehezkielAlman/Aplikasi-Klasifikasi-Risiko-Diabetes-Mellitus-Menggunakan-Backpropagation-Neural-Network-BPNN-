@@ -1,0 +1,5 @@
+Subset,Jumlah,Persentase (%),Kelas 0,Kelas 1
+Training,537,69.9,350,187
+Validation,115,15.0,75,40
+Testing,116,15.1,75,41
+Training (setelah oversampling),700,-,350,350

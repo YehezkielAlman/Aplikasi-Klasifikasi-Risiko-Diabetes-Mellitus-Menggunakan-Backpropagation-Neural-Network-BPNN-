@@ -1,0 +1,9 @@
+Fitur,Nilai 0 diimputasi,Nilai di-capping
+Pregnancies,0,4
+Glucose,5,0
+BloodPressure,35,14
+SkinThickness,227,3
+Insulin,374,26
+BMI,11,11
+DiabetesPedigreeFunction,0,25
+Age,0,9

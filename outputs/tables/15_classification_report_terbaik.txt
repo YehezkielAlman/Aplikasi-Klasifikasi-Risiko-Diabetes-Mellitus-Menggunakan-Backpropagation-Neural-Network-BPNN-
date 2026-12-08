@@ -1,0 +1,14 @@
+Model terbaik: Model 1
+
+                precision    recall  f1-score   support
+
+Tidak Diabetes     0.8400    0.8400    0.8400        75
+      Diabetes     0.7073    0.7073    0.7073        41
+
+      accuracy                         0.7931       116
+     macro avg     0.7737    0.7737    0.7737       116
+  weighted avg     0.7931    0.7931    0.7931       116
+
+Confusion matrix:
+[[63 12]
+ [12 29]]

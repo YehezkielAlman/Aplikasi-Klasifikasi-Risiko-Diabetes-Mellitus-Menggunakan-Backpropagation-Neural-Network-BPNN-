@@ -1,0 +1,13 @@
+# Virtual environment & Python cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Temporary Office lock files & OS metadata
+~$*
+*.tmp
+.DS_Store
+Thumbs.db

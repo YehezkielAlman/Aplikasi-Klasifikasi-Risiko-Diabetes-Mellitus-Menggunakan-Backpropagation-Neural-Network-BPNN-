@@ -1,0 +1,45 @@
+{
+  "best_model": "Model 1",
+  "implementation": "scikit-learn MLPClassifier",
+  "architecture": "8 → 8 → 1",
+  "hidden_layers": [
+    8
+  ],
+  "activation_hidden": "Sigmoid",
+  "activation_output": "Sigmoid",
+  "optimizer": "sgd",
+  "learning_rate": 0.01,
+  "epochs": 100,
+  "batch_size": 16,
+  "loss": "Binary Cross-Entropy",
+  "threshold": 0.5,
+  "features": [
+    "Pregnancies",
+    "Glucose",
+    "BloodPressure",
+    "SkinThickness",
+    "Insulin",
+    "BMI",
+    "DiabetesPedigreeFunction",
+    "Age"
+  ],
+  "test_metrics": {
+    "Accuracy": 0.7931,
+    "Precision": 0.7073,
+    "Recall": 0.7073,
+    "F1-Score": 0.7073,
+    "AUC": 0.8585
+  },
+  "confusion_matrix_test": [
+    [
+      63,
+      12
+    ],
+    [
+      12,
+      29
+    ]
+  ],
+  "n_test": 116,
+  "dataset": "Pima Indians Diabetes Database (UCI / Kaggle)"
+}
