@@ -239,6 +239,14 @@ async def index(request):
 
 
 async def api_overview(request):
+    weights_payload = None
+    if hasattr(MODEL, "coefs_"):
+        weights_payload = {
+            "W1": np.round(MODEL.coefs_[0], 4).tolist(),
+            "b1": np.round(MODEL.intercepts_[0], 4).tolist(),
+            "W2": np.round(MODEL.coefs_[1], 4).tolist(),
+            "b2": np.round(MODEL.intercepts_[1], 4).tolist(),
+        }
     return JSONResponse(
         {
             "info": INFO,
@@ -248,6 +256,7 @@ async def api_overview(request):
             "testing": TEST_DF.round(4).to_dict(orient="records"),
             "cleaning_summary": CLEAN_SUMMARY.to_dict(orient="records"),
             "split_summary": SPLIT_SUMMARY.to_dict(orient="records"),
+            "network_weights": weights_payload,
         }
     )
 
