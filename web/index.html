@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klasifikasi Risiko Diabetes — BPNN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            tealbrand: {
+              DEFAULT: '#1D8A73',
+              dark: '#166E5B',
+              light: '#E7F5F1',
+              mint: '#7ED6C2',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F6F8FA;
+      color: #111827;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .card-surface {
+      background: #FFFFFF;
+      border: 1px solid #EAEEF3;
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #475569;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .nav-btn:hover {
+      background-color: #F1F5F9;
+      color: #111827;
+    }
+    .nav-btn.active {
+      background-color: #1D8A73;
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(29, 138, 115, 0.22);
+    }
+    .input-box {
+      background-color: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .input-box:focus-within {
+      border-color: #1D8A73;
+      background-color: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(29, 138, 115, 0.1);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.4;
+    }
+    @media print {
+      body { background: #FFFFFF !important; }
+      aside, header, #predict-form-card, .no-print, details summary { display: none !important; }
+      main { padding: 0 !important; max-width: 100% !important; }
+      .card-surface { box-shadow: none !important; border: 1px solid #CBD5E1 !important; }
+      #page-dashboard > div:first-child { display: none !important; }
+      #result-col { grid-column: span 12 / span 12 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- SIDEBAR -->
+  <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-[#EAEEF3] flex flex-col justify-between p-4 lg:min-h-screen shrink-0">
+    <div>
+      <!-- Brand -->
+      <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+        <div class="w-9 h-9 rounded-xl bg-[#1D8A73] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M6 5v14M18 5v14M6 12h12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-base font-bold text-[#1D8A73] leading-tight">BPNN Diabetes</div>
+          <div class="text-[11px] font-medium text-slate-500">Klasifikasi Risiko Klinis</div>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="space-y-1">
+        <button id="nav-dashboard" onclick="switchPage('dashboard')" class="nav-btn active">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+        <button id="nav-batch" onclick="switchPage('batch')" class="nav-btn">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/>
+          </svg>
+          <span>Prediksi Massal (CSV)</span>
+        </button>
+        <button id="nav-lab" onclick="switchPage('lab')" class="nav-btn">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span>Lab &amp; Eksperimen</span>
+        </button>
+        <button id="nav-info" onclick="switchPage('info')" class="nav-btn">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span>Metode &amp; Referensi</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Bottom Sidebar Info -->
+    <div class="mt-6 space-y-3">
+      <div class="bg-[#F8FAFC] border border-[#EAEEF3] rounded-xl p-3.5 text-xs text-slate-600">
+        <div class="font-semibold text-slate-900 mb-2">Model Aktif: <span id="sb-best-model">Model 1</span></div>
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span>Arsitektur</span>
+            <span id="sb-arch" class="font-semibold text-[#1D8A73] bg-[#E7F5F1] px-2 py-0.5 rounded">8 &rarr; 8 &rarr; 1</span>
+          </div>
+          <div class="flex justify-between"><span>Aktivasi</span><span id="sb-act" class="font-medium text-slate-800">Sigmoid</span></div>
+          <div class="flex justify-between"><span>Optimizer</span><span id="sb-opt" class="font-medium text-slate-800">SGD (0.01)</span></div>
+          <div class="flex justify-between"><span>Epoch / Batch</span><span id="sb-ep" class="font-medium text-slate-800">100 / 16</span></div>
+          <div class="flex justify-between"><span>Akurasi Test</span><span id="sb-acc" class="font-bold text-slate-900">79.31%</span></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 bg-white border border-[#EAEEF3] rounded-xl p-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#1D8A73] text-white flex items-center justify-center text-xs font-bold shrink-0">DS</div>
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-slate-900 truncate">Data Sains TI24</div>
+          <div class="text-[11px] text-slate-500 truncate">Project 3 &bull; Pima Diabetes</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 p-5 lg:p-7 max-w-[1360px] mx-auto w-full">
+
+    <!-- Top Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div>
+        <h1 id="page-title" class="text-2xl font-bold text-slate-900 tracking-tight">Dashboard Klasifikasi Diabetes</h1>
+        <p id="page-subtitle" class="text-sm text-slate-500 mt-0.5">Skrining risiko Diabetes Mellitus menggunakan Backpropagation Neural Network (BPNN).</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-preset-low_risk" onclick="applyPreset('low_risk')" class="px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#1D8A73] hover:text-[#1D8A73] transition whitespace-nowrap">
+          Risiko Rendah
+        </button>
+        <button id="btn-preset-high_risk" onclick="applyPreset('high_risk')" class="px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#1D8A73] hover:text-[#1D8A73] transition whitespace-nowrap">
+          Risiko Tinggi
+        </button>
+        <button id="btn-preset-median" onclick="applyPreset('median')" class="px-3 py-2 text-xs font-semibold rounded-lg bg-[#1D8A73] border border-[#1D8A73] text-white shadow-sm transition whitespace-nowrap">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- PAGE 1: DASHBOARD -->
+    <section id="page-dashboard" class="space-y-5">
+      <!-- 4 KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="card-surface p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">Total Dataset</span>
+            <span class="w-7 h-7 rounded-lg bg-[#E7F5F1] text-[#1D8A73] flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-2xl font-bold text-slate-900">768</span>
+            <span class="text-[11px] font-semibold bg-[#E7F5F1] text-[#1D8A73] px-2.5 py-0.5 rounded-full">700 train OS</span>
+          </div>
+          <div class="text-xs text-slate-500 mt-1">Pima Indians Diabetes (8 fitur)</div>
+        </div>
+
+        <div class="card-surface p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">Akurasi Testing</span>
+            <span class="w-7 h-7 rounded-lg bg-[#E7F5F1] text-[#1D8A73] flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="kpi-acc" class="text-2xl font-bold text-slate-900">79.31%</span>
+            <span id="kpi-model" class="text-[11px] font-semibold bg-[#E7F5F1] text-[#1D8A73] px-2.5 py-0.5 rounded-full">Model 1</span>
+          </div>
+          <div id="kpi-test-n" class="text-xs text-slate-500 mt-1">Data uji n = 116 sampel</div>
+        </div>
+
+        <div class="card-surface p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">ROC-AUC Score</span>
+            <span class="w-7 h-7 rounded-lg bg-[#E7F5F1] text-[#1D8A73] flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="kpi-auc" class="text-2xl font-bold text-slate-900">0.8585</span>
+            <span id="kpi-f1" class="text-[11px] font-semibold bg-[#E7F5F1] text-[#1D8A73] px-2.5 py-0.5 rounded-full">F1: 0.7073</span>
+          </div>
+          <div id="kpi-pr" class="text-xs text-slate-500 mt-1">Recall 70.7% &bull; Precision 70.7%</div>
+        </div>
+
+        <div class="card-surface p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">Arsitektur BPNN</span>
+            <span class="w-7 h-7 rounded-lg bg-[#E7F5F1] text-[#1D8A73] flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="10" y="7" width="4" height="10" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/></svg>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="kpi-arch" class="text-xl font-bold text-slate-900 whitespace-nowrap">8 &rarr; 8 &rarr; 1</span>
+            <span class="text-[11px] font-semibold bg-[#E7F5F1] text-[#1D8A73] px-2.5 py-0.5 rounded-full">81 param</span>
+          </div>
+          <div id="kpi-opt" class="text-xs text-slate-500 mt-1">Sigmoid &bull; SGD &bull; LR 0.01</div>
+        </div>
+      </div>
+
+      <!-- Main 2-Column Bento Grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- Left: Clinical Form (5 cols) -->
+        <div id="predict-form-card" class="xl:col-span-5 card-surface p-5">
+          <div class="mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Parameter Klinis Pasien</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Masukkan 8 fitur klinis. Nilai <b>0</b> pada fitur laboratorium yang belum diukur akan diimputasi otomatis menggunakan median data training.
+            </p>
+          </div>
+
+          <form id="predict-form" onsubmit="event.preventDefault(); runPrediction();" class="space-y-4">
+            <div id="form-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Decision Threshold Slider -->
+            <div class="bg-[#F8FAFC] border border-[#EAEEF3] rounded-xl p-3">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <label for="inp-threshold" class="font-semibold text-slate-700">Ambang Batas Klasifikasi (Threshold)</label>
+                <span id="threshold-val" class="font-bold text-[#1D8A73] bg-[#E7F5F1] px-2 py-0.5 rounded">50% (0.50)</span>
+              </div>
+              <input id="inp-threshold" type="range" min="0.30" max="0.70" step="0.05" value="0.50"
+                oninput="updateThresholdLabel(this.value); runPrediction();"
+                class="w-full accent-[#1D8A73] cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>0.30 (Sensitif / Recall tinggi)</span>
+                <span>0.50 (Default)</span>
+                <span>0.70 (Ketat)</span>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 bg-[#1D8A73] hover:bg-[#166E5B] text-white font-semibold text-sm rounded-xl transition shadow-sm">
+              Proses Klasifikasi BPNN
+            </button>
+          </form>
+        </div>
+
+        <!-- Right: Results & Interactive Chart.js (7 cols) -->
+        <div id="result-col" class="xl:col-span-7 space-y-5">
+          <div class="card-surface p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-semibold text-slate-900">Hasil Klasifikasi &amp; Analisis Risiko</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Probabilitas output Sigmoid dan kontribusi fitur pendorong utama.</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span id="res-pill" class="px-3 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D] whitespace-nowrap shrink-0">Risiko Rendah (Kelas 0)</span>
+                <button type="button" onclick="window.print()" title="Cetak atau simpan PDF hasil skrining" class="no-print px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:border-[#1D8A73] hover:text-[#1D8A73] transition whitespace-nowrap">
+                  Cetak / PDF
+                </button>
+              </div>
+            </div>
+
+            <div id="impute-alert" class="hidden mb-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs"></div>
+
+            <!-- Gauge + Diagnosis Summary -->
+            <div id="res-box" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-[#F6FBF9] border border-[#CBEAE0] mb-4">
+              <div class="sm:col-span-4 flex flex-col items-center justify-center">
+                <div class="relative w-32 h-32">
+                  <canvas id="gaugeChart"></canvas>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span id="gauge-pct" class="text-xl font-bold text-slate-900">35.18%</span>
+                    <span class="text-[10px] font-medium text-slate-500 uppercase tracking-wide">Risiko</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sm:col-span-8 space-y-2">
+                <div id="res-title" class="text-lg font-bold text-slate-900">Tidak Terindikasi Diabetes</div>
+                <p id="res-desc" class="text-xs text-slate-600 leading-relaxed">
+                  Probabilitas risiko diabetes berada di bawah ambang batas klasifikasi (50%).
+                </p>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="bg-white/90 border border-slate-200/80 rounded-lg px-3 py-2">
+                    <div class="text-[11px] text-slate-500">Probabilitas Diabetes</div>
+                    <div id="res-prob-pos" class="text-sm font-bold text-slate-900">35.18%</div>
+                  </div>
+                  <div class="bg-white/90 border border-slate-200/80 rounded-lg px-3 py-2">
+                    <div class="text-[11px] text-slate-500">Non-Diabetes</div>
+                    <div id="res-prob-neg" class="text-sm font-bold text-slate-900">64.82%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Feature Impacts -->
+            <div class="mb-4">
+              <div class="text-xs font-semibold text-slate-700 mb-2">Faktor Pendorong Utama Pasien (vs Rata-rata Populasi):</div>
+              <div id="impact-pills" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Chart.js Horizontal Bar -->
+            <div>
+              <div class="text-xs font-semibold text-slate-700 mb-2">Profil Pasien vs Rata-rata Populasi (Z-Score)</div>
+              <div class="h-64 w-full">
+                <canvas id="profileChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Collapsible Forward Propagation -->
+            <details class="mt-4 border border-[#EAEEF3] rounded-xl bg-[#F8FAFC]">
+              <summary class="cursor-pointer px-4 py-2.5 text-xs font-semibold text-slate-700 hover:text-[#1D8A73] select-none">
+                Rincian Proses Preprocessing &amp; Forward Propagation BPNN (8 &rarr; 8 &rarr; 1)
+              </summary>
+              <div class="p-4 pt-2 border-t border-[#EAEEF3] space-y-4">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs text-left">
+                    <thead class="text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th class="py-1.5 pr-3">Fitur</th>
+                        <th class="py-1.5 px-3">Input Mentah</th>
+                        <th class="py-1.5 px-3">Imputasi &amp; Capping</th>
+                        <th class="py-1.5 pl-3">Input Neuron (Z-Score)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="proc-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                  </table>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-700 mb-1.5">Aktivasi Hidden Layer (8 Neuron Sigmoid) &amp; Output Layer:</div>
+                  <div id="hidden-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                  <div id="output-math" class="mt-2.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono"></div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: BATCH CSV -->
+    <section id="page-batch" class="hidden space-y-5">
+      <div class="card-surface p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">Unggah File CSV Data Pasien</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Wajib memuat 8 kolom: <code class="text-[#1D8A73]">Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, Age</code>.</p>
+          </div>
+          <a href="/api/template-csv" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#1D8A73] hover:text-[#1D8A73] transition">
+            Unduh Template CSV (3 Pasien)
+          </a>
+        </div>
+
+        <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#1D8A73] rounded-xl p-8 bg-[#F8FAFC] cursor-pointer transition">
+          <svg class="w-8 h-8 text-[#1D8A73] mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="text-sm font-semibold text-slate-700">Klik untuk memilih file CSV</span>
+          <span class="text-xs text-slate-500 mt-0.5">Maksimal pratinjau 200 baris pertama di tabel</span>
+          <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="uploadBatchCsv(this.files[0])" />
+        </label>
+
+        <div id="batch-error" class="hidden mt-3 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+
+        <div id="batch-results" class="hidden mt-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-[#F8FAFC] border border-[#EAEEF3] rounded-xl p-3.5">
+              <div class="text-xs text-slate-500">Total Data Pasien</div>
+              <div id="batch-total" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            </div>
+            <div class="bg-[#F6FBF9] border border-[#CBEAE0] rounded-xl p-3.5">
+              <div class="text-xs text-slate-600">Tidak Diabetes (Kelas 0)</div>
+              <div id="batch-neg" class="text-2xl font-bold text-[#1D8A73] mt-1">0</div>
+            </div>
+            <div class="bg-[#FEF7F7] border border-[#F6D0D0] rounded-xl p-3.5">
+              <div class="text-xs text-slate-600">Terindikasi Diabetes (Kelas 1)</div>
+              <div id="batch-pos" class="text-2xl font-bold text-red-700 mt-1">0</div>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="downloadBatchCsv()" class="px-4 py-2 bg-[#1D8A73] hover:bg-[#166E5B] text-white text-xs font-semibold rounded-lg transition">
+              Unduh Hasil Klasifikasi (.csv)
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-[#EAEEF3] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead id="batch-thead" class="bg-slate-50 text-slate-600 border-b border-slate-200"></thead>
+              <tbody id="batch-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: LAB & EKSPERIMEN -->
+    <section id="page-lab" class="hidden space-y-5">
+      <div class="card-surface p-5">
+        <h2 class="text-base font-semibold text-slate-900 mb-1">Perbandingan Kinerja Model pada Data Testing (n = 116)</h2>
+        <p class="text-xs text-slate-500 mb-4">Model 1 (8 &rarr; 8 &rarr; 1, Sigmoid, SGD) unggul karena paling tahan terhadap overfitting pada dataset 768 baris.</p>
+        <div class="h-72 w-full">
+          <canvas id="evalChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card-surface p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900 mb-2">Tabel Eksperimen Konfigurasi BPNN (Validation &mdash; 5 Seed Acak)</h3>
+          <div class="overflow-x-auto border border-[#EAEEF3] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2">Model</th>
+                  <th class="px-3 py-2">Implementasi</th>
+                  <th class="px-3 py-2">Arsitektur</th>
+                  <th class="px-3 py-2">Aktivasi</th>
+                  <th class="px-3 py-2">Optimizer</th>
+                  <th class="px-3 py-2">LR</th>
+                  <th class="px-3 py-2">Epoch</th>
+                  <th class="px-3 py-2">Param</th>
+                  <th class="px-3 py-2">Val Acc</th>
+                  <th class="px-3 py-2">Val F1 (5 Seed)</th>
+                </tr>
+              </thead>
+              <tbody id="exp-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900 mb-2">Evaluasi Akhir Data Testing (n = 116)</h3>
+          <div class="overflow-x-auto border border-[#EAEEF3] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2">Model</th>
+                  <th class="px-3 py-2">Accuracy</th>
+                  <th class="px-3 py-2">Precision</th>
+                  <th class="px-3 py-2">Recall</th>
+                  <th class="px-3 py-2">F1-Score</th>
+                  <th class="px-3 py-2">ROC-AUC</th>
+                </tr>
+              </thead>
+              <tbody id="test-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="card-surface p-4">
+          <div class="text-xs font-semibold text-slate-800 mb-2">Confusion Matrix Model Terbaik (Model 1)</div>
+          <img src="/figures/11_confusion_matrix_terbaik.png" alt="Confusion Matrix" class="w-full rounded-lg border border-slate-100" />
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs font-semibold text-slate-800 mb-2">Kurva ROC Seluruh Model</div>
+          <img src="/figures/12_kurva_roc.png" alt="Kurva ROC" class="w-full rounded-lg border border-slate-100" />
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs font-semibold text-slate-800 mb-2">Kurva Loss &amp; Akurasi Training vs Validation</div>
+          <img src="/figures/09_kurva_training.png" alt="Kurva Training" class="w-full rounded-lg border border-slate-100" />
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs font-semibold text-slate-800 mb-2">Stabilitas F1-Score Validation pada 5 Seed Acak</div>
+          <img src="/figures/14_stabilitas_seed.png" alt="Stabilitas 5 Seed" class="w-full rounded-lg border border-slate-100" />
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: METODE & REFERENSI -->
+    <section id="page-info" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card-surface p-5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
+          <h2 class="text-base font-semibold text-slate-900">Arsitektur &amp; Algoritma BPNN</h2>
+          <p>Model terbaik menggunakan Multi-Layer Perceptron dengan arsitektur <b>8 &rarr; 8 &rarr; 1</b> (81 parameter bobot dan bias), fungsi aktivasi <b>Sigmoid</b> pada hidden dan output layer, serta optimizer <b>SGD</b> (learning rate 0,01; 100 epoch; batch size 16).</p>
+          <ol class="list-decimal list-inside space-y-1.5 pt-1">
+            <li><b>Forward Propagation:</b> Menghitung kombinasi linear z = aW + b dan aktivasi Sigmoid &sigma;(z) = 1 / (1 + e<sup>-z</sup>).</li>
+            <li><b>Loss Function:</b> Mengukur kesalahan klasifikasi biner menggunakan <i>Binary Cross-Entropy</i>.</li>
+            <li><b>Backward Propagation:</b> Merambatkan gradien galat mundur menggunakan aturan rantai kalkulus untuk memperbarui bobot koneksi.</li>
+          </ol>
+        </div>
+
+        <div class="card-surface p-5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
+          <h2 class="text-base font-semibold text-slate-900">Pipeline Data Preprocessing (Bebas Leakage)</h2>
+          <ul class="list-disc list-inside space-y-1.5 pt-1">
+            <li><b>Dataset:</b> <i>Pima Indians Diabetes Database</i> (NIDDK / UCI / Kaggle), 768 observasi, 8 fitur klinis, target biner <code>Outcome</code>.</li>
+            <li><b>Stratified Split (70:15:15):</b> 537 data training, 115 validation, 116 testing.</li>
+            <li><b>Penanganan Nilai 0 Tidak Valid:</b> 652 nilai nol pada Glucose, BloodPressure, SkinThickness, Insulin, dan BMI diubah ke <code>NaN</code> lalu diimputasi dengan <b>median training</b>.</li>
+            <li><b>Outlier &amp; Scaling:</b> Capping batas IQR (1,5 &times; IQR sebelum imputasi) dan standardisasi Z-Score berdasarkan parameter training.</li>
+            <li><b>Penyeimbangan Kelas:</b> Random Oversampling khusus data training (537 &rarr; 700 baris; 350 : 350).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card-surface p-5">
+        <h2 class="text-base font-semibold text-slate-900 mb-2">Diagram Arsitektur BPNN (8 &rarr; 8 &rarr; 1)</h2>
+        <p class="text-xs text-slate-500 mb-3">Visualisasi lapisan input (8 fitur klinis), hidden layer (8 neuron Sigmoid), dan output layer (1 neuron Sigmoid).</p>
+        <img src="/figures/15_arsitektur_bpnn.png" alt="Arsitektur BPNN" class="w-full max-w-4xl mx-auto rounded-lg border border-slate-100" />
+      </div>
+
+      <div class="card-surface p-5">
+        <h2 class="text-base font-semibold text-slate-900 mb-3">Penjelasan &amp; Referensi Ilmiah 8 Fitur Klinis</h2>
+        <div class="overflow-x-auto border border-[#EAEEF3] rounded-xl">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2">Fitur</th>
+                <th class="px-3 py-2">Satuan</th>
+                <th class="px-3 py-2">Penjelasan</th>
+                <th class="px-3 py-2">Alasan Pemilihan</th>
+                <th class="px-3 py-2">Referensi Pendukung</th>
+              </tr>
+            </thead>
+            <tbody id="ref-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let OVERVIEW = null;
+    let gaugeChart = null;
+    let profileChart = null;
+    let evalChart = null;
+    let lastBatchCsvText = '';
+
+    const PAGE_HEADERS = {
+      dashboard: ['Dashboard Klasifikasi Diabetes', 'Skrining risiko Diabetes Mellitus menggunakan Backpropagation Neural Network (BPNN).'],
+      batch: ['Prediksi Massal Pasien (CSV)', 'Klasifikasi data pasien secara massal menggunakan model BPNN terlatih.'],
+      lab: ['Lab & Eksperimen Model', 'Perbandingan 4 skenario konfigurasi BPNN, validasi 5-seed, kurva ROC, dan Confusion Matrix.'],
+      info: ['Informasi Metode & Referensi Fitur', 'Arsitektur Backpropagation, alur preprocessing data, dan referensi ilmiah 8 fitur klinis.'],
+    };
+
+    function switchPage(page) {
+      ['dashboard', 'batch', 'lab', 'info'].forEach(p => {
+        document.getElementById(`page-${p}`).classList.toggle('hidden', p !== page);
+        document.getElementById(`nav-${p}`).classList.toggle('active', p === page);
+      });
+      document.getElementById('page-title').textContent = PAGE_HEADERS[page][0];
+      document.getElementById('page-subtitle').textContent = PAGE_HEADERS[page][1];
+      if (page === 'lab' && evalChart) {
+        evalChart.resize();
+      }
+    }
+
+    function buildForm(features, defaults) {
+      const grid = document.getElementById('form-grid');
+      grid.innerHTML = '';
+      features.forEach(f => {
+        const val = defaults[f.key];
+        const wrap = document.createElement('div');
+        wrap.innerHTML = `
+          <label class="block text-xs font-medium text-slate-700 mb-1" title="${f.desc} | Normal: ${f.normal}">
+            ${f.label}
+          </label>
+          <div class="input-box flex items-center px-3 py-1.5">
+            <input
+              id="inp-${f.key}"
+              name="${f.key}"
+              type="number"
+              min="${f.min}"
+              max="${f.max}"
+              step="${f.step}"
+              value="${val}"
+              required
+              oninput="setActivePresetButton(null)"
+              class="w-full bg-transparent text-sm font-semibold text-slate-900 focus:outline-none"
+            />
+            <span class="text-[11px] font-medium text-slate-400 ml-2 shrink-0">${f.unit}</span>
+          </div>
+        `;
+        grid.appendChild(wrap);
+      });
+    }
+
+    function setActivePresetButton(activeKey) {
+      const inactiveCls = 'px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#1D8A73] hover:text-[#1D8A73] transition whitespace-nowrap';
+      const activeCls = 'px-3 py-2 text-xs font-semibold rounded-lg bg-[#1D8A73] border border-[#1D8A73] text-white hover:bg-[#166E5B] shadow-sm transition whitespace-nowrap';
+      ['low_risk', 'high_risk', 'median'].forEach(k => {
+        const btn = document.getElementById(`btn-preset-${k}`);
+        if (btn) btn.className = (k === activeKey) ? activeCls : inactiveCls;
+      });
+    }
+
+    function updateThresholdLabel(val) {
+      const num = parseFloat(val);
+      const el = document.getElementById('threshold-val');
+      if (el) el.textContent = `${Math.round(num * 100)}% (${num.toFixed(2)})`;
+    }
+
+    function applyPreset(key) {
+      if (!OVERVIEW) return;
+      const preset = OVERVIEW.presets[key];
+      Object.entries(preset).forEach(([k, v]) => {
+        const el = document.getElementById(`inp-${k}`);
+        if (el) el.value = v;
+      });
+      if (key === 'median') {
+        const thr = document.getElementById('inp-threshold');
+        if (thr) {
+          thr.value = '0.50';
+          updateThresholdLabel('0.50');
+        }
+      }
+      setActivePresetButton(key);
+      switchPage('dashboard');
+      runPrediction();
+    }
+
+    async function runPrediction() {
+      const payload = {};
+      OVERVIEW.features.forEach(f => {
+        payload[f.key] = parseFloat(document.getElementById(`inp-${f.key}`).value || 0);
+      });
+      const thrEl = document.getElementById('inp-threshold');
+      payload.threshold = thrEl ? parseFloat(thrEl.value || 0.5) : 0.5;
+
+      const res = await fetch('/api/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return;
+
+      // Imputation alert
+      const alertEl = document.getElementById('impute-alert');
+      if (data.imputed_cols.length > 0) {
+        alertEl.textContent = `Nilai 0 pada (${data.imputed_cols.join(', ')}) terdeteksi sebagai data belum diukur dan otomatis diimputasi dengan median data training.`;
+        alertEl.classList.remove('hidden');
+      } else {
+        alertEl.classList.add('hidden');
+      }
+
+      // Status pill & result card
+      const isHigh = data.pred_class === 1;
+      const thrPct = Math.round(data.threshold * 100);
+      const pill = document.getElementById('res-pill');
+      const box = document.getElementById('res-box');
+      if (isHigh) {
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#B91C1C] whitespace-nowrap shrink-0';
+        pill.textContent = 'Risiko Tinggi (Kelas 1)';
+        box.className = 'grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-[#FEF7F7] border border-[#F6D0D0] mb-4';
+        document.getElementById('res-desc').textContent = `Probabilitas melewati ambang batas (${thrPct}%). Disarankan pemeriksaan klinis lanjutan (HbA1c / glukosa darah puasa).`;
+      } else {
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D] whitespace-nowrap shrink-0';
+        pill.textContent = 'Risiko Rendah (Kelas 0)';
+        box.className = 'grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-[#F6FBF9] border border-[#CBEAE0] mb-4';
+        document.getElementById('res-desc').textContent = `Profil klinis berada di bawah ambang batas klasifikasi (${thrPct}%). Tetap jaga pola hidup sehat.`;
+      }
+
+      document.getElementById('res-title').textContent = data.label;
+      document.getElementById('gauge-pct').textContent = `${data.probability_pct.toFixed(2)}%`;
+      document.getElementById('res-prob-pos').textContent = `${data.probability_pct.toFixed(2)}%`;
+      document.getElementById('res-prob-neg').textContent = `${data.non_diabetes_pct.toFixed(2)}%`;
+
+      // Update Doughnut Gauge
+      const gaugeColor = isHigh ? '#DC2626' : '#1D8A73';
+      const gaugeData = [data.probability_pct, 100 - data.probability_pct];
+      if (!gaugeChart) {
+        gaugeChart = new Chart(document.getElementById('gaugeChart'), {
+          type: 'doughnut',
+          data: {
+            datasets: [{
+              data: gaugeData,
+              backgroundColor: [gaugeColor, '#E2E8F0'],
+              borderWidth: 0,
+              borderRadius: 6,
+            }],
+          },
+          options: {
+            cutout: '76%',
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          },
+        });
+      } else {
+        gaugeChart.data.datasets[0].data = gaugeData;
+        gaugeChart.data.datasets[0].backgroundColor[0] = gaugeColor;
+        gaugeChart.update();
+      }
+
+      // Impact pills
+      const impactWrap = document.getElementById('impact-pills');
+      impactWrap.innerHTML = data.impacts.map(imp => {
+        const up = imp.delta_pp >= 0;
+        const cls = up ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800';
+        const sign = up ? '+' : '';
+        const dir = up ? 'menaikkan risiko' : 'menurunkan risiko';
+        return `<span class="px-2.5 py-1 rounded-lg border text-xs font-medium ${cls}"><b>${imp.short}</b> (${imp.value} ${imp.unit}): ${sign}${imp.delta_pp.toFixed(1)}% (${dir})</span>`;
+      }).join('');
+
+      // Profile Chart.js
+      const labels = data.profile.map(p => p.short);
+      const zNon = data.profile.map(p => p.z_non_diabetes);
+      const zDiab = data.profile.map(p => p.z_diabetes);
+      const zPat = data.profile.map(p => p.z_patient);
+
+      if (!profileChart) {
+        profileChart = new Chart(document.getElementById('profileChart'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Non-Diabetes', data: zNon, backgroundColor: '#7ED6C2', borderRadius: 3 },
+              { label: 'Diabetes', data: zDiab, backgroundColor: '#1D8A73', borderRadius: 3 },
+              { label: 'Pasien Ini', data: zPat, backgroundColor: '#111827', borderRadius: 3 },
+            ],
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const p = data.profile[ctx.dataIndex];
+                    const rawVal = ctx.datasetIndex === 0 ? p.raw_non_diabetes : (ctx.datasetIndex === 1 ? p.raw_diabetes : p.clean);
+                    return `${ctx.dataset.label}: Z=${ctx.parsed.x.toFixed(3)} (${rawVal} ${p.unit})`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: { grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } }, title: { display: true, text: 'Nilai Terstandardisasi (Z-Score)', font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            },
+          },
+        });
+      } else {
+        profileChart.data.datasets[2].data = zPat;
+        profileChart.update();
+      }
+
+      // Forward prop details
+      document.getElementById('proc-tbody').innerHTML = data.profile.map(p => `
+        <tr>
+          <td class="py-1.5 pr-3 font-medium">${p.key}</td>
+          <td class="py-1.5 px-3">${p.raw}</td>
+          <td class="py-1.5 px-3">${p.clean}</td>
+          <td class="py-1.5 pl-3 font-mono">${p.z_patient.toFixed(4)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('hidden-grid').innerHTML = data.forward.hidden_neurons.map(h => `
+        <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
+          <div class="font-semibold text-[#1D8A73]">${h.neuron}</div>
+          <div class="text-[11px] text-slate-500">z: ${h.z.toFixed(3)} | a: <b>${h.a.toFixed(4)}</b></div>
+        </div>
+      `).join('');
+
+      document.getElementById('output-math').textContent =
+        `z_out = ${data.forward.z_out} -> y_hat = sigmoid(z_out) = ${data.forward.y_hat} -> Kelas ${data.pred_class} (${data.label})`;
+    }
+
+    async function uploadBatchCsv(file) {
+      if (!file) return;
+      const errEl = document.getElementById('batch-error');
+      const resEl = document.getElementById('batch-results');
+      errEl.classList.add('hidden');
+
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/predict-batch', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Gagal memproses file CSV.';
+        errEl.classList.remove('hidden');
+        resEl.classList.add('hidden');
+        return;
+      }
+
+      lastBatchCsvText = data.csv_text;
+      document.getElementById('batch-total').textContent = data.total;
+      document.getElementById('batch-neg').textContent = data.negative;
+      document.getElementById('batch-pos').textContent = data.positive;
+
+      document.getElementById('batch-thead').innerHTML = `<tr>${data.columns.map(c => `<th class="px-3 py-2 whitespace-nowrap">${c}</th>`).join('')}</tr>`;
+      document.getElementById('batch-tbody').innerHTML = data.rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          ${data.columns.map(c => `<td class="px-3 py-2 whitespace-nowrap">${r[c]}</td>`).join('')}
+        </tr>
+      `).join('');
+      resEl.classList.remove('hidden');
+    }
+
+    function downloadBatchCsv() {
+      if (!lastBatchCsvText) return;
+      const blob = new Blob([lastBatchCsvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hasil_prediksi_diabetes_bpnn.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function populateLabAndInfo(ov) {
+      // Experiment table
+      document.getElementById('exp-tbody').innerHTML = ov.experiments.map(r => `
+        <tr class="${r.Eksperimen === ov.info.best_model ? 'bg-[#F6FBF9] font-medium' : ''}">
+          <td class="px-3 py-2">${r.Eksperimen}</td>
+          <td class="px-3 py-2">${r.Implementasi}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${r.Arsitektur}</td>
+          <td class="px-3 py-2">${r['Aktivasi Hidden']}</td>
+          <td class="px-3 py-2">${r.Optimizer}</td>
+          <td class="px-3 py-2">${r['Learning Rate']}</td>
+          <td class="px-3 py-2">${r.Epoch}</td>
+          <td class="px-3 py-2">${r['Jumlah Parameter']}</td>
+          <td class="px-3 py-2">${(r['Val Accuracy'] * 100).toFixed(2)}%</td>
+          <td class="px-3 py-2">${r['Val F1 rata2 5 seed'].toFixed(4)} &plusmn; ${r['Val F1 std 5 seed'].toFixed(4)}</td>
+        </tr>
+      `).join('');
+
+      // Testing table
+      document.getElementById('test-tbody').innerHTML = ov.testing.map(r => `
+        <tr class="${r.Model === ov.info.best_model ? 'bg-[#F6FBF9] font-semibold' : ''}">
+          <td class="px-3 py-2">${r.Model}</td>
+          <td class="px-3 py-2">${(r.Accuracy * 100).toFixed(2)}%</td>
+          <td class="px-3 py-2">${(r.Precision * 100).toFixed(2)}%</td>
+          <td class="px-3 py-2">${(r.Recall * 100).toFixed(2)}%</td>
+          <td class="px-3 py-2">${r['F1-Score'].toFixed(4)}</td>
+          <td class="px-3 py-2">${r.AUC.toFixed(4)}</td>
+        </tr>
+      `).join('');
+
+      // Testing Chart.js
+      evalChart = new Chart(document.getElementById('evalChart'), {
+        type: 'bar',
+        data: {
+          labels: ov.testing.map(r => r.Model),
+          datasets: [
+            { label: 'Accuracy', data: ov.testing.map(r => +(r.Accuracy * 100).toFixed(2)), backgroundColor: '#1D8A73', borderRadius: 4 },
+            { label: 'Precision', data: ov.testing.map(r => +(r.Precision * 100).toFixed(2)), backgroundColor: '#7ED6C2', borderRadius: 4 },
+            { label: 'Recall', data: ov.testing.map(r => +(r.Recall * 100).toFixed(2)), backgroundColor: '#3B82F6', borderRadius: 4 },
+            { label: 'F1-Score (%)', data: ov.testing.map(r => +(r['F1-Score'] * 100).toFixed(2)), backgroundColor: '#64748B', borderRadius: 4 },
+            { label: 'AUC (%)', data: ov.testing.map(r => +(r.AUC * 100).toFixed(2)), backgroundColor: '#111827', borderRadius: 4 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            y: { min: 30, max: 100, grid: { color: '#F1F5F9' }, title: { display: true, text: 'Skor (%)', font: { size: 11 } } },
+            x: { grid: { display: false } },
+          },
+        },
+      });
+
+      // Reference table
+      document.getElementById('ref-tbody').innerHTML = ov.features.map(f => `
+        <tr>
+          <td class="px-3 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${f.key}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">${f.unit}</td>
+          <td class="px-3 py-2.5">${f.desc}</td>
+          <td class="px-3 py-2.5">${f.reason}</td>
+          <td class="px-3 py-2.5 text-slate-600">${f.ref}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const presetKey = params.get('preset') || 'median';
+      const pageKey = params.get('page') || 'dashboard';
+      if (['dashboard', 'batch', 'lab', 'info'].includes(pageKey)) {
+        switchPage(pageKey);
+      }
+      const res = await fetch('/api/overview');
+      OVERVIEW = await res.json();
+      const defaults = OVERVIEW.presets[presetKey] || OVERVIEW.presets.median;
+      buildForm(OVERVIEW.features, defaults);
+      setActivePresetButton(OVERVIEW.presets[presetKey] ? presetKey : 'median');
+      populateLabAndInfo(OVERVIEW);
+      await runPrediction();
+      if (params.get('details') === '1') {
+        const det = document.querySelector('#result-col details');
+        if (det) det.open = true;
+      }
+      if (pageKey === 'lab' && evalChart) {
+        evalChart.resize();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

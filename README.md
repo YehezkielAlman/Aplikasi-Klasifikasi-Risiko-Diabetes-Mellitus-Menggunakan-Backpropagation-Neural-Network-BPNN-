@@ -11,18 +11,25 @@ Folder ini berisi seluruh luaran (**Produk Akhir**) Tugas Project 3 Mata Kuliah 
 |---|---|---|
 | 1 | **Dataset** | `diabetes.csv` (asli, 768 baris), `data/diabetes_clean.csv` (hasil cleaning nilai asli), `data/processed/*.csv` (data siap latih Z-score) |
 | 2 | **Source Code / Program** | `01_eda_preprocessing.py`, `02_modeling.py`, `03_generate_report.py`, `src/preprocessing.py`, `src/bpnn_numpy.py`, `models/best_model.joblib` |
-| 3 | **Aplikasi yang Dapat Dijalankan** | `app.py` dan pintasan `run_app.bat` (Web App Streamlit) |
+| 3 | **Aplikasi yang Dapat Dijalankan** | `web_app.py`, `web/index.html`, `run_app.bat` (Web App Custom Starlette + Tailwind + Chart.js), serta `app.py` (opsi Streamlit) |
 | 4 | **Laporan Project (BAB I – BAB V)** | `Laporan_Project_3_Data_Sains_Diabetes_BPNN.docx` |
-| 5 | **Dokumentasi Hasil Pengujian** | `Dokumentasi_Hasil_Pengujian_Project_3.docx`, `outputs/figures/*.png`, `outputs/tables/*.csv`, `outputs/screenshots/*.png` |
+| 5 | **Slide Presentasi** | `Presentasi_Project_3_Diabetes_BPNN.pptx` |
+| 6 | **Dokumentasi Hasil Pengujian** | `Dokumentasi_Hasil_Pengujian_Project_3.docx`, `outputs/figures/*.png`, `outputs/tables/*.csv`, `outputs/screenshots/*.png` |
 
 ---
 
 ## Cara Menjalankan Aplikasi
 
 ### Opsi 1: Klik Dua Kali (Windows)
-Klik dua kali berkas **`run_app.bat`**. Peramban web akan terbuka otomatis pada alamat `http://localhost:8501`.
+Klik dua kali berkas **`run_app.bat`**. Server web custom akan aktif dan peramban otomatis membuka `http://localhost:8501`.
 
-### Opsi 2: Melalui Terminal / PowerShell
+### Opsi 2: Melalui Terminal / PowerShell (Web App Utama)
+```powershell
+.\.venv\Scripts\python.exe web_app.py
+```
+Lalu buka `http://localhost:8501` di browser.
+
+### Opsi 3: Versi Streamlit (Alternatif)
 ```powershell
 .\.venv\Scripts\streamlit.exe run app.py
 ```
