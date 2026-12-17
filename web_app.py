@@ -54,7 +54,7 @@ FEATURE_META = [
         "normal": "0 - 4 kali",
         "desc": "Frekuensi kehamilan yang pernah dialami pasien.",
         "reason": "Riwayat kehamilan berulang berkaitan dengan perubahan sensitivitas insulin dan risiko diabetes gestasional yang meningkatkan peluang Diabetes Mellitus Tipe 2.",
-        "ref": "American Diabetes Association (2024), Standards of Care in Diabetes; Bellamy et al. (2009), The Lancet.",
+        "ref": "Adli (2021), Jurnal Medika Hutama; PERKENI (2021); Vounzoulaki et al. (2020), BMJ; ADA (2024).",
     },
     {
         "key": "Glucose",
@@ -67,7 +67,7 @@ FEATURE_META = [
         "normal": "< 140 mg/dL",
         "desc": "Konsentrasi glukosa plasma 2 jam setelah tes toleransi glukosa oral (OGTT). Isi 0 bila tidak diukur.",
         "reason": "Indikator diagnostik utama hiperglikemia dan gangguan toleransi glukosa; memiliki korelasi tertinggi terhadap kejadian diabetes (r = 0,495).",
-        "ref": "World Health Organization (2019), Classification of Diabetes Mellitus; ADA (2024).",
+        "ref": "PERKENI (2021); Syahputra & Harahap (2025), Jurnal Mars; WHO (2019); ADA (2024).",
     },
     {
         "key": "BloodPressure",
@@ -80,7 +80,7 @@ FEATURE_META = [
         "normal": "60 - 80 mm Hg",
         "desc": "Tekanan darah diastolik pada arteri saat jantung berelaksasi. Isi 0 bila tidak diukur.",
         "reason": "Hipertensi dan resistensi insulin saling terkait dalam sindrom metabolik dan sering ditemukan bersama pada penderita diabetes.",
-        "ref": "Ferrannini & Cushman (2012), Hypertension and Diabetes, Journal of Clinical Hypertension.",
+        "ref": "Lestari, Zulkarnain, & Sijid (2021); Gunawan & Rahmawati (2021), ARKESMAS; Idris et al. (2017), Acta Med Indones.",
     },
     {
         "key": "SkinThickness",
@@ -93,7 +93,7 @@ FEATURE_META = [
         "normal": "15 - 30 mm",
         "desc": "Ketebalan lipatan kulit pada lengan atas bagian belakang (triseps). Isi 0 bila tidak diukur.",
         "reason": "Mengukur cadangan lemak subkutan; kelebihan jaringan adiposa memicu pelepasan asam lemak bebas yang menurunkan sensitivitas insulin.",
-        "ref": "Smith et al. (1988), Using the ADAP Learning Algorithm to Forecast the Onset of Diabetes Mellitus.",
+        "ref": "Wardhana et al. (2024), SEMNASA; Inonu et al. (2025), EXPERT; Larasati, Prajitno, & Purwanto (2023).",
     },
     {
         "key": "Insulin",
@@ -106,7 +106,7 @@ FEATURE_META = [
         "normal": "16 - 166 mu U/ml",
         "desc": "Kadar hormon insulin serum 2 jam setelah pemberian beban glukosa. Isi 0 bila tidak diukur.",
         "reason": "Mencerminkan respons sel beta pankreas dan tingkat kompensasi hiperinsulinemia akibat resistensi insulin.",
-        "ref": "Kahn (2003), Diabetologia — interaksi disfungsi sel beta dan resistensi insulin pada DM Tipe 2.",
+        "ref": "Kemenkes RI (2020), PNPK DM Tipe 2; Lestari et al. (2021); ADA (2024); Khanam & Foo (2021).",
     },
     {
         "key": "BMI",
@@ -119,7 +119,7 @@ FEATURE_META = [
         "normal": "18.5 - 24.9 kg/m2",
         "desc": "Rasio berat badan (kg) terhadap kuadrat tinggi badan (m2). Isi 0 bila tidak diukur.",
         "reason": "Obesitas merupakan faktor risiko yang dapat dimodifikasi paling kuat terhadap resistensi insulin dan DM Tipe 2 (r = 0,314).",
-        "ref": "WHO Obesity and Overweight Fact Sheet; Knowler et al. (1991), Diabetes Care (studi populasi Pima).",
+        "ref": "Tandra (2017); Setiawan & Sugihartono (2026), Sinkron; Idris et al. (2017); Kemenkes RI (2020).",
     },
     {
         "key": "DiabetesPedigreeFunction",
@@ -132,7 +132,7 @@ FEATURE_META = [
         "normal": "0.08 - 0.50",
         "desc": "Fungsi silsilah keluarga yang menghitung bobot riwayat genetik diabetes pada kerabat pasien.",
         "reason": "Faktor herediter berkontribusi besar terhadap kerentanan genetik DM Tipe 2; dirumuskan khusus pada studi Pima Indians.",
-        "ref": "Smith et al. (1988), Proc. Symposium on Computer Applications in Medical Care.",
+        "ref": "Ekaputri et al. (2019), JPDI; Cahyani et al. (2025), Digitech; Gunawan & Rahmawati (2021); Setiawan & Sugihartono (2026).",
     },
     {
         "key": "Age",
@@ -145,7 +145,7 @@ FEATURE_META = [
         "normal": ">= 21 tahun",
         "desc": "Usia pasien dalam satuan tahun.",
         "reason": "Penambahan usia menurunkan fungsi sel beta pankreas serta massa otot rangka sehingga risiko intoleransi glukosa meningkat.",
-        "ref": "ADA (2024), Standards of Care in Diabetes — rekomendasi skrining risiko berdasarkan usia.",
+        "ref": "Milita, Handayani, & Setiaji (2021), Riskesdas 2018; PERKENI (2021); ADA (2024).",
     },
 ]
 
