@@ -9,15 +9,14 @@ Menjalankan aplikasi:
 from __future__ import annotations
 
 import io
+import json
 import sys
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
-import uvicorn
 from starlette.applications import Starlette
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -25,15 +24,97 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from src.preprocessing import FEATURES, ZERO_INVALID  # noqa: E402
+DEFAULT_FEATURES = [
+    "Pregnancies",
+    "Glucose",
+    "BloodPressure",
+    "SkinThickness",
+    "Insulin",
+    "BMI",
+    "DiabetesPedigreeFunction",
+    "Age",
+]
+DEFAULT_ZERO_INVALID = ["Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI"]
+
+try:
+    from src.preprocessing import FEATURES, ZERO_INVALID  # noqa: E402
+except ImportError:
+    FEATURES = DEFAULT_FEATURES
+    ZERO_INVALID = DEFAULT_ZERO_INVALID
+
+
+class _BundleScaler:
+    def __init__(self, mean: list[float], scale: list[float]):
+        self.mean_ = np.asarray(mean, dtype=float)
+        self.scale_ = np.asarray(scale, dtype=float)
+
+    def transform(self, X) -> np.ndarray:
+        arr = np.asarray(X, dtype=float)
+        return (arr - self.mean_) / self.scale_
+
+
+class _BundlePreprocessor:
+    def __init__(self, bundle: dict):
+        self.medians_ = pd.Series(bundle["medians"])[FEATURES]
+        self.lower_ = pd.Series(bundle["lower"])[FEATURES]
+        self.upper_ = pd.Series(bundle["upper"])[FEATURES]
+        self.scaler_ = _BundleScaler(bundle["scaler_mean"], bundle["scaler_scale"])
+
+    @staticmethod
+    def zero_to_nan(X: pd.DataFrame) -> pd.DataFrame:
+        X = X.copy()
+        X[ZERO_INVALID] = X[ZERO_INVALID].replace(0, np.nan)
+        return X
+
+    def transform_unscaled(self, X: pd.DataFrame) -> pd.DataFrame:
+        X = self.zero_to_nan(X[FEATURES])
+        X = X.fillna(self.medians_)
+        return X.clip(lower=self.lower_, upper=self.upper_, axis=1)
+
+    def transform(self, X: pd.DataFrame) -> np.ndarray:
+        return self.scaler_.transform(self.transform_unscaled(X))
+
+
+class _BundleBPNN:
+    def __init__(self, bundle: dict):
+        self.coefs_ = [np.asarray(c, dtype=float) for c in bundle["coefs"]]
+        self.intercepts_ = [np.asarray(b, dtype=float) for b in bundle["intercepts"]]
+        self.act_hidden = bundle["info"].get("activation_hidden", "Sigmoid").lower()
+
+    @staticmethod
+    def _sigmoid(z: np.ndarray) -> np.ndarray:
+        return 1.0 / (1.0 + np.exp(-np.clip(z, -500, 500)))
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        a = np.asarray(X, dtype=float)
+        for idx, (w, b) in enumerate(zip(self.coefs_, self.intercepts_)):
+            z = a @ w + b
+            if idx == len(self.coefs_) - 1 or self.act_hidden == "sigmoid":
+                a = self._sigmoid(z)
+            else:
+                a = np.maximum(0.0, z)
+        p = a.ravel()
+        return np.column_stack([1.0 - p, p])
+
+
+def _load_artifacts():
+    joblib_path = BASE_DIR / "models" / "best_model.joblib"
+    if joblib_path.exists():
+        try:
+            import joblib
+
+            art = joblib.load(joblib_path)
+            return art["preprocessor"], art["model"], art["info"]
+        except Exception:
+            pass
+    bundle = json.loads((BASE_DIR / "models" / "model_bundle.json").read_text(encoding="utf-8"))
+    return _BundlePreprocessor(bundle), _BundleBPNN(bundle), bundle["info"]
+
 
 # ---------------------------------------------------------------------------
 # Muat artefak model & tabel evaluasi saat startup
 # ---------------------------------------------------------------------------
-ARTIFACT = joblib.load(BASE_DIR / "models" / "best_model.joblib")
-PREP = ARTIFACT["preprocessor"]
-MODEL = ARTIFACT["model"]
-INFO = ARTIFACT["info"]
+PREP, MODEL, INFO = _load_artifacts()
 
 TAB_DIR = BASE_DIR / "outputs" / "tables"
 EXP_DF = pd.read_csv(TAB_DIR / "13_tabel_eksperimen_validation.csv")
@@ -54,7 +135,7 @@ FEATURE_META = [
         "normal": "0 - 4 kali",
         "desc": "Frekuensi kehamilan yang pernah dialami pasien.",
         "reason": "Riwayat kehamilan berulang berkaitan dengan perubahan sensitivitas insulin dan risiko diabetes gestasional yang meningkatkan peluang Diabetes Mellitus Tipe 2.",
-        "ref": "Adli (2021), Jurnal Medika Hutama; PERKENI (2021); Vounzoulaki et al. (2020), BMJ; ADA (2024).",
+        "ref": "Rahayu & Rodiani (2021); PERKENI (2021).",
     },
     {
         "key": "Glucose",
@@ -67,7 +148,7 @@ FEATURE_META = [
         "normal": "< 140 mg/dL",
         "desc": "Konsentrasi glukosa plasma 2 jam setelah tes toleransi glukosa oral (OGTT). Isi 0 bila tidak diukur.",
         "reason": "Indikator diagnostik utama hiperglikemia dan gangguan toleransi glukosa; memiliki korelasi tertinggi terhadap kejadian diabetes (r = 0,495).",
-        "ref": "PERKENI (2021); Syahputra & Harahap (2025), Jurnal Mars; WHO (2019); ADA (2024).",
+        "ref": "PERKENI (2021); Syahputra & Harahap (2025), Jurnal Mars.",
     },
     {
         "key": "BloodPressure",
@@ -80,7 +161,7 @@ FEATURE_META = [
         "normal": "60 - 80 mm Hg",
         "desc": "Tekanan darah diastolik pada arteri saat jantung berelaksasi. Isi 0 bila tidak diukur.",
         "reason": "Hipertensi dan resistensi insulin saling terkait dalam sindrom metabolik dan sering ditemukan bersama pada penderita diabetes.",
-        "ref": "Lestari, Zulkarnain, & Sijid (2021); Gunawan & Rahmawati (2021), ARKESMAS; Idris et al. (2017), Acta Med Indones.",
+        "ref": "Lestari, Zulkarnain, & Sijid (2021).",
     },
     {
         "key": "SkinThickness",
@@ -93,7 +174,7 @@ FEATURE_META = [
         "normal": "15 - 30 mm",
         "desc": "Ketebalan lipatan kulit pada lengan atas bagian belakang (triseps). Isi 0 bila tidak diukur.",
         "reason": "Mengukur cadangan lemak subkutan; kelebihan jaringan adiposa memicu pelepasan asam lemak bebas yang menurunkan sensitivitas insulin.",
-        "ref": "Wardhana et al. (2024), SEMNASA; Inonu et al. (2025), EXPERT; Larasati, Prajitno, & Purwanto (2023).",
+        "ref": "Wardhana et al. (2024), SEMNASA; Inonu et al. (2025), Jurnal EXPERT.",
     },
     {
         "key": "Insulin",
@@ -106,7 +187,7 @@ FEATURE_META = [
         "normal": "16 - 166 mu U/ml",
         "desc": "Kadar hormon insulin serum 2 jam setelah pemberian beban glukosa. Isi 0 bila tidak diukur.",
         "reason": "Mencerminkan respons sel beta pankreas dan tingkat kompensasi hiperinsulinemia akibat resistensi insulin.",
-        "ref": "Kemenkes RI (2020), PNPK DM Tipe 2; Lestari et al. (2021); ADA (2024); Khanam & Foo (2021).",
+        "ref": "Kemenkes RI (2022), PNPK DM Tipe 2; Lestari et al. (2021).",
     },
     {
         "key": "BMI",
@@ -119,7 +200,7 @@ FEATURE_META = [
         "normal": "18.5 - 24.9 kg/m2",
         "desc": "Rasio berat badan (kg) terhadap kuadrat tinggi badan (m2). Isi 0 bila tidak diukur.",
         "reason": "Obesitas merupakan faktor risiko yang dapat dimodifikasi paling kuat terhadap resistensi insulin dan DM Tipe 2 (r = 0,314).",
-        "ref": "Tandra (2017); Setiawan & Sugihartono (2026), Sinkron; Idris et al. (2017); Kemenkes RI (2020).",
+        "ref": "Tandra (2021); Jejak Digital (2025).",
     },
     {
         "key": "DiabetesPedigreeFunction",
@@ -132,7 +213,7 @@ FEATURE_META = [
         "normal": "0.08 - 0.50",
         "desc": "Fungsi silsilah keluarga yang menghitung bobot riwayat genetik diabetes pada kerabat pasien.",
         "reason": "Faktor herediter berkontribusi besar terhadap kerentanan genetik DM Tipe 2; dirumuskan khusus pada studi Pima Indians.",
-        "ref": "Ekaputri et al. (2019), JPDI; Cahyani et al. (2025), Digitech; Gunawan & Rahmawati (2021); Setiawan & Sugihartono (2026).",
+        "ref": "Susilawati & Rahmawati (2021).",
     },
     {
         "key": "Age",
@@ -145,7 +226,7 @@ FEATURE_META = [
         "normal": ">= 21 tahun",
         "desc": "Usia pasien dalam satuan tahun.",
         "reason": "Penambahan usia menurunkan fungsi sel beta pankreas serta massa otot rangka sehingga risiko intoleransi glukosa meningkat.",
-        "ref": "Milita, Handayani, & Setiaji (2021), Riskesdas 2018; PERKENI (2021); ADA (2024).",
+        "ref": "Milita, Handayani, & Setiaji (2021), JKK; PERKENI (2021).",
     },
 ]
 
@@ -234,8 +315,24 @@ def compute_impacts(x_scaled: np.ndarray, df_clean: pd.DataFrame, base_prob: flo
 # ---------------------------------------------------------------------------
 # Route Handlers
 # ---------------------------------------------------------------------------
+GITHUB_RAW_BASE = (
+    "https://raw.githubusercontent.com/YehezkielAlman/"
+    "Aplikasi-Klasifikasi-Risiko-Diabetes-Mellitus-Menggunakan-Backpropagation-Neural-Network-BPNN-/main"
+)
+_CACHED_INDEX_HTML: str | None = None
+
+
 async def index(request):
-    return FileResponse(BASE_DIR / "web" / "index.html")
+    global _CACHED_INDEX_HTML
+    local_html = BASE_DIR / "web" / "index.html"
+    if local_html.is_file():
+        return FileResponse(local_html)
+    if _CACHED_INDEX_HTML is None:
+        import urllib.request
+
+        with urllib.request.urlopen(f"{GITHUB_RAW_BASE}/web/index.html", timeout=15) as resp:
+            _CACHED_INDEX_HTML = resp.read().decode("utf-8")
+    return HTMLResponse(_CACHED_INDEX_HTML)
 
 
 async def api_overview(request):
@@ -365,16 +462,29 @@ async def api_template_csv(request):
     )
 
 
+FIG_DIR = BASE_DIR / "outputs" / "figures"
+GITHUB_FIG_BASE = f"{GITHUB_RAW_BASE}/outputs/figures"
+
+
+async def github_figure_redirect(request):
+    file_path = request.path_params["file_path"].lstrip("/")
+    return RedirectResponse(f"{GITHUB_FIG_BASE}/{file_path}", status_code=307)
+
+
 routes = [
     Route("/", index),
     Route("/api/overview", api_overview),
     Route("/api/predict", api_predict, methods=["POST"]),
     Route("/api/predict-batch", api_predict_batch, methods=["POST"]),
     Route("/api/template-csv", api_template_csv),
-    Mount("/figures", StaticFiles(directory=str(BASE_DIR / "outputs" / "figures")), name="figures"),
+    Mount("/figures", StaticFiles(directory=str(FIG_DIR)), name="figures")
+    if FIG_DIR.is_dir()
+    else Route("/figures/{file_path:path}", github_figure_redirect),
 ]
 
 app = Starlette(routes=routes)
 
 if __name__ == "__main__":
+    import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8501, log_level="info")
